@@ -21,12 +21,10 @@ function formatDate(value) {
   );
 }
 
-function formatChartDate(value, includeMonth = false) {
-  const date = new Date(`${value}T12:00:00`);
-  return new Intl.DateTimeFormat(
-    "fr",
-    includeMonth ? { day: "numeric", month: "short" } : { day: "numeric" },
-  ).format(date);
+function formatChartDate(value) {
+  return new Intl.DateTimeFormat("fr", { day: "2-digit", month: "2-digit" }).format(
+    new Date(`${value}T12:00:00`),
+  );
 }
 
 function getChartScale(maxVisits) {
@@ -389,11 +387,6 @@ export default function AdminDashboard({ summary }) {
                   {days.map((day, index) => {
                     const x = chartLeft + chartStep * (index + 0.5);
                     const height = (day.visits / chartScale.max) * (chartBottom - chartTop);
-                    const previousTickDate =
-                      index > 0 ? new Date(`${days[index - 1].date}T12:00:00`) : null;
-                    const currentDate = new Date(`${day.date}T12:00:00`);
-                    const showMonth =
-                      index === 0 || currentDate.getMonth() !== previousTickDate?.getMonth();
                     const showDate = chartDateIndexes.includes(index);
 
                     return (
@@ -415,7 +408,7 @@ export default function AdminDashboard({ summary }) {
                             y={chartBottom + 18}
                             textAnchor={index === 0 ? "start" : index === days.length - 1 ? "end" : "middle"}
                           >
-                            {formatChartDate(day.date, showMonth)}
+                            {formatChartDate(day.date)}
                           </text>
                         )}
                       </g>
