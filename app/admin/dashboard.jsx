@@ -21,12 +21,24 @@ function formatDate(value) {
   );
 }
 
-function formatChartDate(value, index) {
+function formatChartDate(value, includeMonth = false) {
   const date = new Date(`${value}T12:00:00`);
   return new Intl.DateTimeFormat(
     "fr",
-    index === 0 || date.getDate() === 1 ? { day: "numeric", month: "short" } : { day: "numeric" },
+    includeMonth ? { day: "numeric", month: "short" } : { day: "numeric" },
   ).format(date);
+}
+
+function getChartScale(maxVisits) {
+  const rawStep = maxVisits / 4;
+  const magnitude = 10 ** Math.floor(Math.log10(rawStep));
+  const normalizedStep = rawStep / magnitude;
+  const step = Math.max(
+    1,
+    (normalizedStep <= 1 ? 1 : normalizedStep <= 2 ? 2 : normalizedStep <= 5 ? 5 : 10) * magnitude,
+  );
+
+  return { max: Math.ceil(maxVisits / step) * step, step };
 }
 
 export default function AdminDashboard({ summary }) {
@@ -40,6 +52,24 @@ export default function AdminDashboard({ summary }) {
   const allDays = summary.daily || [];
   const days = allDays;
   const maxVisits = Math.max(1, ...days.map((day) => day.visits));
+  const chartScale = getChartScale(maxVisits);
+  const chartTicks = Array.from(
+    { length: Math.floor(chartScale.max / chartScale.step) + 1 },
+    (_, index) => index * chartScale.step,
+  );
+  const chartDateLabelCount = Math.min(7, days.length);
+  const chartDateIndexes = Array.from({ length: chartDateLabelCount }, (_, index) =>
+    chartDateLabelCount === 1
+      ? 0
+      : Math.round((index * (days.length - 1)) / (chartDateLabelCount - 1)),
+  );
+  const chartWidth = 360;
+  const chartHeight = 180;
+  const chartLeft = 34;
+  const chartRight = 354;
+  const chartTop = 12;
+  const chartBottom = 143;
+  const chartStep = (chartRight - chartLeft) / Math.max(days.length, 1);
   const metrics = [
     {
       label: "Visiteurs aujourd’hui",
@@ -333,35 +363,66 @@ export default function AdminDashboard({ summary }) {
               </div>
             </div>
             {days.length ? (
-              <div className="admin-chart" role="list" aria-label="Visites quotidiennes sur les 30 derniers jours">
-                {days.map((day, index) => (
-                  <div
-                    className="admin-chart-column"
-                    key={day.date}
-                    role="listitem"
-                    aria-label={`${formatDate(day.date)} : ${day.visits} visite(s)`}
-                    title={`${formatDate(day.date)} : ${day.visits} visite(s)`}
-                  >
-                    <div className="admin-chart-track">
-                      <div
-                        className="admin-chart-bar"
-                        style={{
-                          height: `${(day.visits / maxVisits) * 100}%`,
-                          minHeight: day.visits > 0 ? "3px" : 0,
-                        }}
-                      />
-                    </div>
-                    <span className="admin-chart-date">
-                      {index === 0 ||
-                      index === days.length - 1 ||
-                      index % 5 === 0 ||
-                      new Date(`${day.date}T12:00:00`).getDate() === 1
-                        ? formatChartDate(day.date, index)
-                        : ""}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <figure className="admin-chart">
+                <svg
+                  viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+                  role="img"
+                  aria-label={`Visites quotidiennes sur les 30 derniers jours. Maximum : ${chartScale.max} visites par jour.`}
+                >
+                  {chartTicks.map((tick) => {
+                    const y = chartBottom - (tick / chartScale.max) * (chartBottom - chartTop);
+                    return (
+                      <g key={tick}>
+                        <line
+                          className={tick === 0 ? "admin-chart-axis" : "admin-chart-grid"}
+                          x1={chartLeft}
+                          x2={chartRight}
+                          y1={y}
+                          y2={y}
+                        />
+                        <text className="admin-chart-label admin-chart-y-label" x={chartLeft - 7} y={y + 3}>
+                          {tick.toLocaleString("fr")}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  {days.map((day, index) => {
+                    const x = chartLeft + chartStep * (index + 0.5);
+                    const height = (day.visits / chartScale.max) * (chartBottom - chartTop);
+                    const previousTickDate =
+                      index > 0 ? new Date(`${days[index - 1].date}T12:00:00`) : null;
+                    const currentDate = new Date(`${day.date}T12:00:00`);
+                    const showMonth =
+                      index === 0 || currentDate.getMonth() !== previousTickDate?.getMonth();
+                    const showDate = chartDateIndexes.includes(index);
+
+                    return (
+                      <g key={day.date}>
+                        <rect
+                          className="admin-chart-bar"
+                          x={x - Math.min(10, chartStep * 0.68) / 2}
+                          y={chartBottom - height}
+                          width={Math.min(10, chartStep * 0.68)}
+                          height={height}
+                          rx="2.5"
+                        >
+                          <title>{`${formatDate(day.date)} : ${day.visits} visite(s)`}</title>
+                        </rect>
+                        {showDate && (
+                          <text
+                            className="admin-chart-label admin-chart-x-label"
+                            x={x}
+                            y={chartBottom + 18}
+                            textAnchor={index === 0 ? "start" : index === days.length - 1 ? "end" : "middle"}
+                          >
+                            {formatChartDate(day.date, showMonth)}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
+              </figure>
             ) : <p className="admin-muted">Aucune donnée disponible.</p>}
           </article>
         </section>

@@ -153,11 +153,14 @@ select{background:var(--card);color:var(--fg);border:1px solid var(--line);borde
 .admin-page-list li:first-child{border-top:0}
 .admin-page-list li span{overflow:hidden;text-overflow:ellipsis}
 .admin-page-list li strong{flex:none;font-weight:600}
-.admin-chart{height:220px;display:flex;align-items:stretch;gap:4px;overflow:hidden;padding-top:8px}
-.admin-chart-column{display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;gap:5px}
-.admin-chart-date{min-height:1em;color:var(--admin-muted);font-size:.62rem;white-space:nowrap}
-.admin-chart-track{display:flex;flex:1;width:100%;min-height:0;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--admin-line);background:linear-gradient(to top,var(--admin-line) 1px,transparent 1px);background-size:100% 25%;background-repeat:repeat-y}
-.admin-chart-bar{width:min(100%,12px);background:var(--admin-accent);border-radius:4px 4px 0 0}
+.admin-chart{width:100%;margin:0}
+.admin-chart svg{width:100%;height:auto;overflow:visible}
+.admin-chart-grid{stroke:var(--admin-line);stroke-width:.7}
+.admin-chart-axis{stroke:var(--admin-muted);stroke-width:1}
+.admin-chart-label{fill:var(--admin-muted);font-family:inherit;font-size:10px}
+.admin-chart-y-label{text-anchor:end}
+.admin-chart-x-label{font-size:9px}
+.admin-chart-bar{fill:var(--admin-accent)}
 .admin-privacy{margin:18px 2px 0;color:var(--admin-muted);font-size:.76rem;line-height:1.6}
 .admin-login{box-sizing:border-box;max-width:420px;margin:7vh auto 0;background:var(--admin-surface);border:1px solid var(--admin-line);border-radius:20px}
 .admin-back{display:inline-block;margin-bottom:24px;color:var(--admin-muted);text-decoration:none}
