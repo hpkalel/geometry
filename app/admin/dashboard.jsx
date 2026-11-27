@@ -16,13 +16,17 @@ const pageNames = {
 };
 
 function formatDate(value) {
-  return new Intl.DateTimeFormat("fr", { day: "numeric", month: "short" }).format(
+  return new Intl.DateTimeFormat("fr", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(
     new Date(`${value}T12:00:00`),
   );
 }
 
 function formatChartDate(value) {
-  return new Intl.DateTimeFormat("fr", { day: "2-digit", month: "2-digit" }).format(
+  return new Intl.DateTimeFormat("fr", { day: "numeric", month: "short" }).format(
     new Date(`${value}T12:00:00`),
   );
 }
