@@ -21,8 +21,8 @@ function formatDate(value) {
   );
 }
 
-function formatChartDate(value) {
-  return new Intl.DateTimeFormat("fr", { day: "2-digit", month: "2-digit" }).format(
+function formatChartDay(value) {
+  return new Intl.DateTimeFormat("fr", { day: "2-digit" }).format(
     new Date(`${value}T12:00:00`),
   );
 }
@@ -51,12 +51,6 @@ export default function AdminDashboard({ summary }) {
   const days = allDays;
   const maxVisits = Math.max(1, ...days.map((day) => day.visits));
   const chartMaxVisits = getChartScale(maxVisits);
-  const chartDateLabelCount = Math.min(7, days.length);
-  const chartDateIndexes = Array.from({ length: chartDateLabelCount }, (_, index) =>
-    chartDateLabelCount === 1
-      ? 0
-      : Math.round((index * (days.length - 1)) / (chartDateLabelCount - 1)),
-  );
   const chartWidth = 360;
   const chartHeight = 180;
   const chartLeft = 18;
@@ -353,7 +347,11 @@ export default function AdminDashboard({ summary }) {
             <div className="admin-panel-heading">
               <div>
                 <h2>Visites quotidiennes</h2>
-                <p>Évolution sur les 30 derniers jours</p>
+                <p>
+                  {days.length
+                    ? `Du ${formatDate(days[0].date)} au ${formatDate(days[days.length - 1].date)}`
+                    : "Évolution sur les 30 derniers jours"}
+                </p>
               </div>
             </div>
             {days.length ? (
@@ -366,8 +364,7 @@ export default function AdminDashboard({ summary }) {
                   {days.map((day, index) => {
                     const x = chartLeft + chartStep * (index + 0.5);
                     const height = (day.visits / chartMaxVisits) * (chartBottom - chartTop);
-                    const showDate = chartDateIndexes.includes(index);
-                    const barWidth = Math.min(8, chartStep * 0.68);
+                    const barWidth = Math.min(11, chartStep * 0.9);
 
                     return (
                       <g key={day.date}>
@@ -391,16 +388,14 @@ export default function AdminDashboard({ summary }) {
                             {day.visits.toLocaleString("fr")}
                           </text>
                         )}
-                        {showDate && (
-                          <text
-                            className="admin-chart-label admin-chart-x-label"
-                            x={x}
-                            y={chartBottom + 18}
-                            textAnchor="middle"
-                          >
-                            {formatChartDate(day.date)}
-                          </text>
-                        )}
+                        <text
+                          className="admin-chart-label admin-chart-x-label"
+                          x={x}
+                          y={chartBottom + 18}
+                          textAnchor="middle"
+                        >
+                          {formatChartDay(day.date)}
+                        </text>
                       </g>
                     );
                   })}
