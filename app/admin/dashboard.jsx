@@ -21,8 +21,8 @@ function formatDate(value) {
   );
 }
 
-function formatChartDay(value) {
-  return new Intl.DateTimeFormat("fr", { day: "2-digit" }).format(
+function formatChartDate(value) {
+  return new Intl.DateTimeFormat("fr", { day: "2-digit", month: "2-digit" }).format(
     new Date(`${value}T12:00:00`),
   );
 }
@@ -51,11 +51,11 @@ export default function AdminDashboard({ summary }) {
   const days = allDays;
   const maxVisits = Math.max(1, ...days.map((day) => day.visits));
   const chartMaxVisits = getChartScale(maxVisits);
-  const chartWidth = 360;
+  const chartWidth = Math.max(560, days.length * 36 + 34);
   const chartHeight = 180;
   const chartLeft = 18;
-  const chartRight = 342;
-  const chartTop = 20;
+  const chartRight = chartWidth - 16;
+  const chartTop = 28;
   const chartBottom = 140;
   const chartStep = (chartRight - chartLeft) / Math.max(days.length, 1);
   const metrics = [
@@ -355,52 +355,56 @@ export default function AdminDashboard({ summary }) {
               </div>
             </div>
             {days.length ? (
-              <figure className="admin-chart">
-                <svg
-                  viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-                  role="img"
-                  aria-label={`Visites quotidiennes sur les 30 derniers jours. Maximum : ${chartMaxVisits} visites par jour.`}
-                >
-                  {days.map((day, index) => {
-                    const x = chartLeft + chartStep * (index + 0.5);
-                    const height = (day.visits / chartMaxVisits) * (chartBottom - chartTop);
-                    const barWidth = Math.min(11, chartStep * 0.9);
+              <div className="admin-chart-scroll" role="region" aria-label="Graphique des visites quotidiennes" tabIndex={0}>
+                <figure className="admin-chart">
+                  <svg
+                    width={chartWidth}
+                    height={chartHeight}
+                    viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+                    role="img"
+                    aria-label={`Visites quotidiennes sur les 30 derniers jours. Maximum : ${chartMaxVisits} visites par jour.`}
+                  >
+                    {days.map((day, index) => {
+                      const x = chartLeft + chartStep * (index + 0.5);
+                      const height = (day.visits / chartMaxVisits) * (chartBottom - chartTop);
+                      const barWidth = Math.min(22, chartStep * 0.72);
 
-                    return (
-                      <g key={day.date}>
-                        <rect
-                          className="admin-chart-bar"
-                          x={x - barWidth / 2}
-                          y={chartBottom - height}
-                          width={barWidth}
-                          height={height}
-                          rx="2.5"
-                        >
-                          <title>{`${formatDate(day.date)} : ${day.visits} visite(s)`}</title>
-                        </rect>
-                        {day.visits > 0 && (
+                      return (
+                        <g key={day.date}>
+                          <rect
+                            className="admin-chart-bar"
+                            x={x - barWidth / 2}
+                            y={chartBottom - height}
+                            width={barWidth}
+                            height={height}
+                            rx="3"
+                          >
+                            <title>{`${formatDate(day.date)} : ${day.visits} visite(s)`}</title>
+                          </rect>
+                          {day.visits > 0 && (
+                            <text
+                              className="admin-chart-label admin-chart-value"
+                              x={x}
+                              y={chartBottom - height - 5}
+                              textAnchor="middle"
+                            >
+                              {day.visits.toLocaleString("fr")}
+                            </text>
+                          )}
                           <text
-                            className="admin-chart-label admin-chart-value"
+                            className="admin-chart-label admin-chart-x-label"
                             x={x}
-                            y={chartBottom - height - 5}
+                            y={chartBottom + 18}
                             textAnchor="middle"
                           >
-                            {day.visits.toLocaleString("fr")}
+                            {formatChartDate(day.date)}
                           </text>
-                        )}
-                        <text
-                          className="admin-chart-label admin-chart-x-label"
-                          x={x}
-                          y={chartBottom + 18}
-                          textAnchor="middle"
-                        >
-                          {formatChartDay(day.date)}
-                        </text>
-                      </g>
-                    );
-                  })}
-                </svg>
-              </figure>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </figure>
+              </div>
             ) : <p className="admin-muted">Aucune donnée disponible.</p>}
           </article>
         </section>

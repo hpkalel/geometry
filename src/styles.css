@@ -153,8 +153,10 @@ select{background:var(--card);color:var(--fg);border:1px solid var(--line);borde
 .admin-page-list li:first-child{border-top:0}
 .admin-page-list li span{overflow:hidden;text-overflow:ellipsis}
 .admin-page-list li strong{flex:none;font-weight:600}
-.admin-chart{width:100%;margin:0}
-.admin-chart svg{width:100%;height:auto;overflow:visible}
+.admin-chart-scroll{width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.admin-chart-scroll:focus-visible{outline:2px solid var(--admin-accent);outline-offset:3px}
+.admin-chart{width:max-content;margin:0}
+.admin-chart svg{display:block;width:auto;max-width:none;height:180px;overflow:visible}
 .admin-chart-label{fill:var(--admin-muted);font-family:inherit;font-size:10px}
 .admin-chart-value{font-size:8px;font-weight:600}
 .admin-chart-x-label{font-size:9px}
