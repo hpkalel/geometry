@@ -38,8 +38,7 @@ export default function AdminDashboard({ summary }) {
   const [resetMessage, setResetMessage] = useState("");
   const [resetError, setResetError] = useState("");
   const allDays = summary.daily || [];
-  const firstVisitIndex = allDays.findIndex((day) => day.visits > 0);
-  const days = firstVisitIndex < 0 ? [] : allDays.slice(firstVisitIndex);
+  const days = allDays;
   const maxVisits = Math.max(1, ...days.map((day) => day.visits));
   const metrics = [
     {
@@ -334,12 +333,23 @@ export default function AdminDashboard({ summary }) {
               </div>
             </div>
             {days.length ? (
-              <div className="admin-chart">
+              <div className="admin-chart" role="list" aria-label="Visites quotidiennes sur les 30 derniers jours">
                 {days.map((day, index) => (
-                  <div className="admin-chart-column" key={day.date} title={`${formatDate(day.date)} : ${day.visits} visite(s)`}>
-                    <span className="admin-chart-value">{day.visits || ""}</span>
+                  <div
+                    className="admin-chart-column"
+                    key={day.date}
+                    role="listitem"
+                    aria-label={`${formatDate(day.date)} : ${day.visits} visite(s)`}
+                    title={`${formatDate(day.date)} : ${day.visits} visite(s)`}
+                  >
                     <div className="admin-chart-track">
-                      <div className="admin-chart-bar" style={{ height: `${Math.max(3, (day.visits / maxVisits) * 100)}%` }} />
+                      <div
+                        className="admin-chart-bar"
+                        style={{
+                          height: `${(day.visits / maxVisits) * 100}%`,
+                          minHeight: day.visits > 0 ? "3px" : 0,
+                        }}
+                      />
                     </div>
                     <span className="admin-chart-date">
                       {index === 0 ||
