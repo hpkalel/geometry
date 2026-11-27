@@ -36,7 +36,7 @@ function getChartScale(maxVisits) {
     (normalizedStep <= 1 ? 1 : normalizedStep <= 2 ? 2 : normalizedStep <= 5 ? 5 : 10) * magnitude,
   );
 
-  return { max: Math.ceil(maxVisits / step) * step, step };
+  return Math.ceil(maxVisits / step) * step;
 }
 
 export default function AdminDashboard({ summary }) {
@@ -50,11 +50,7 @@ export default function AdminDashboard({ summary }) {
   const allDays = summary.daily || [];
   const days = allDays;
   const maxVisits = Math.max(1, ...days.map((day) => day.visits));
-  const chartScale = getChartScale(maxVisits);
-  const chartTicks = Array.from(
-    { length: Math.floor(chartScale.max / chartScale.step) + 1 },
-    (_, index) => index * chartScale.step,
-  );
+  const chartMaxVisits = getChartScale(maxVisits);
   const chartDateLabelCount = Math.min(7, days.length);
   const chartDateIndexes = Array.from({ length: chartDateLabelCount }, (_, index) =>
     chartDateLabelCount === 1
@@ -63,10 +59,10 @@ export default function AdminDashboard({ summary }) {
   );
   const chartWidth = 360;
   const chartHeight = 180;
-  const chartLeft = 34;
-  const chartRight = 354;
-  const chartTop = 12;
-  const chartBottom = 143;
+  const chartLeft = 18;
+  const chartRight = 342;
+  const chartTop = 20;
+  const chartBottom = 140;
   const chartStep = (chartRight - chartLeft) / Math.max(days.length, 1);
   const metrics = [
     {
@@ -365,48 +361,42 @@ export default function AdminDashboard({ summary }) {
                 <svg
                   viewBox={`0 0 ${chartWidth} ${chartHeight}`}
                   role="img"
-                  aria-label={`Visites quotidiennes sur les 30 derniers jours. Maximum : ${chartScale.max} visites par jour.`}
+                  aria-label={`Visites quotidiennes sur les 30 derniers jours. Maximum : ${chartMaxVisits} visites par jour.`}
                 >
-                  {chartTicks.map((tick) => {
-                    const y = chartBottom - (tick / chartScale.max) * (chartBottom - chartTop);
-                    return (
-                      <g key={tick}>
-                        <line
-                          className={tick === 0 ? "admin-chart-axis" : "admin-chart-grid"}
-                          x1={chartLeft}
-                          x2={chartRight}
-                          y1={y}
-                          y2={y}
-                        />
-                        <text className="admin-chart-label admin-chart-y-label" x={chartLeft - 7} y={y + 3}>
-                          {tick.toLocaleString("fr")}
-                        </text>
-                      </g>
-                    );
-                  })}
                   {days.map((day, index) => {
                     const x = chartLeft + chartStep * (index + 0.5);
-                    const height = (day.visits / chartScale.max) * (chartBottom - chartTop);
+                    const height = (day.visits / chartMaxVisits) * (chartBottom - chartTop);
                     const showDate = chartDateIndexes.includes(index);
+                    const barWidth = Math.min(8, chartStep * 0.68);
 
                     return (
                       <g key={day.date}>
                         <rect
                           className="admin-chart-bar"
-                          x={x - Math.min(10, chartStep * 0.68) / 2}
+                          x={x - barWidth / 2}
                           y={chartBottom - height}
-                          width={Math.min(10, chartStep * 0.68)}
+                          width={barWidth}
                           height={height}
                           rx="2.5"
                         >
                           <title>{`${formatDate(day.date)} : ${day.visits} visite(s)`}</title>
                         </rect>
+                        {day.visits > 0 && (
+                          <text
+                            className="admin-chart-label admin-chart-value"
+                            x={x}
+                            y={chartBottom - height - 5}
+                            textAnchor="middle"
+                          >
+                            {day.visits.toLocaleString("fr")}
+                          </text>
+                        )}
                         {showDate && (
                           <text
                             className="admin-chart-label admin-chart-x-label"
                             x={x}
                             y={chartBottom + 18}
-                            textAnchor={index === 0 ? "start" : index === days.length - 1 ? "end" : "middle"}
+                            textAnchor="middle"
                           >
                             {formatChartDate(day.date)}
                           </text>

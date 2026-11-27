@@ -155,10 +155,8 @@ select{background:var(--card);color:var(--fg);border:1px solid var(--line);borde
 .admin-page-list li strong{flex:none;font-weight:600}
 .admin-chart{width:100%;margin:0}
 .admin-chart svg{width:100%;height:auto;overflow:visible}
-.admin-chart-grid{stroke:var(--admin-line);stroke-width:.7}
-.admin-chart-axis{stroke:var(--admin-muted);stroke-width:1}
 .admin-chart-label{fill:var(--admin-muted);font-family:inherit;font-size:10px}
-.admin-chart-y-label{text-anchor:end}
+.admin-chart-value{font-size:8px;font-weight:600}
 .admin-chart-x-label{font-size:9px}
 .admin-chart-bar{fill:var(--admin-accent)}
 .admin-privacy{margin:18px 2px 0;color:var(--admin-muted);font-size:.76rem;line-height:1.6}
