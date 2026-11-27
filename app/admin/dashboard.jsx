@@ -55,7 +55,7 @@ export default function AdminDashboard({ summary }) {
   const days = allDays;
   const maxVisits = Math.max(1, ...days.map((day) => day.visits));
   const chartMaxVisits = getChartScale(maxVisits);
-  const chartWidth = Math.max(560, days.length * 36 + 34);
+  const chartWidth = Math.max(560, days.length * 42 + 34);
   const chartHeight = 180;
   const chartLeft = 18;
   const chartRight = chartWidth - 16;
@@ -371,7 +371,7 @@ export default function AdminDashboard({ summary }) {
                     {days.map((day, index) => {
                       const x = chartLeft + chartStep * (index + 0.5);
                       const height = (day.visits / chartMaxVisits) * (chartBottom - chartTop);
-                      const barWidth = Math.min(22, chartStep * 0.72);
+                      const barWidth = Math.min(24, chartStep * 0.68);
 
                       return (
                         <g key={day.date}>
