@@ -43,14 +43,37 @@ function getChartScale(maxVisits) {
   return Math.ceil(maxVisits / step) * step;
 }
 
-export default function AdminDashboard({ summary }) {
+function getPresetDeleteRange(period) {
+  const endDate = new Date().toISOString().slice(0, 10);
+  const startDate = new Date(`${endDate}T00:00:00.000Z`);
+  const daysToSubtract = period === "7days" ? 6 : period === "30days" ? 29 : 0;
+  startDate.setUTCDate(startDate.getUTCDate() - daysToSubtract);
+
+  return {
+    startDate: startDate.toISOString().slice(0, 10),
+    endDate,
+  };
+}
+
+export default function AdminDashboard({ summary: initialSummary }) {
   const router = useRouter();
   const resetDialogRef = useRef(null);
+  const periodRequestRef = useRef(0);
+  const notificationTimerRef = useRef(null);
   const [theme, setTheme] = useState("dark");
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [resetPending, setResetPending] = useState(false);
-  const [resetMessage, setResetMessage] = useState("");
   const [resetError, setResetError] = useState("");
+  const [notification, setNotification] = useState(null);
+  const [deletePeriod, setDeletePeriod] = useState("30days");
+  const [customDeleteStart, setCustomDeleteStart] = useState("");
+  const [customDeleteEnd, setCustomDeleteEnd] = useState("");
+  const [pendingDeleteRange, setPendingDeleteRange] = useState(null);
+  const [summary, setSummary] = useState(initialSummary);
+  const [periodDays, setPeriodDays] = useState(30);
+  const [loadedPeriodDays, setLoadedPeriodDays] = useState(30);
+  const [periodLoading, setPeriodLoading] = useState(false);
+  const [periodError, setPeriodError] = useState("");
   const allDays = summary.daily || [];
   const days = allDays;
   const maxVisits = Math.max(1, ...days.map((day) => day.visits));
@@ -64,24 +87,24 @@ export default function AdminDashboard({ summary }) {
   const chartStep = (chartRight - chartLeft) / Math.max(days.length, 1);
   const metrics = [
     {
-      label: "Visiteurs aujourd’hui",
-      value: summary.unique_visitors_today,
-      note: "Sessions anonymes uniques",
+      label: "Visiteurs uniques",
+      value: summary.sessions,
+      note: getPeriodLabel(loadedPeriodDays),
       icon: "users",
       color: "teal",
     },
     {
       label: "Pages vues",
-      value: summary.visits_today,
-      note: "Aujourd’hui",
+      value: summary.visits,
+      note: getPeriodLabel(loadedPeriodDays),
       icon: "eye",
       color: "blue",
     },
     {
-      label: "Ce mois-ci",
-      value: summary.visits_month,
-      note: "Pages vues",
-      icon: "calendar",
+      label: "Interactions",
+      value: summary.interactions,
+      note: getPeriodLabel(loadedPeriodDays),
+      icon: "chart",
       color: "purple",
     },
     {
@@ -92,6 +115,15 @@ export default function AdminDashboard({ summary }) {
       color: "orange",
     },
   ];
+
+  useEffect(() => {
+    setSummary(initialSummary);
+    setPeriodDays(30);
+    setLoadedPeriodDays(30);
+    setPeriodLoading(false);
+    setPeriodError("");
+    periodRequestRef.current += 1;
+  }, [initialSummary]);
 
   useEffect(() => {
     const nextTheme =
@@ -106,6 +138,55 @@ export default function AdminDashboard({ summary }) {
     if (resetDialogOpen && !dialog.open) dialog.showModal();
     if (!resetDialogOpen && dialog.open) dialog.close();
   }, [resetDialogOpen]);
+
+  useEffect(() => () => {
+    if (notificationTimerRef.current) window.clearTimeout(notificationTimerRef.current);
+  }, []);
+
+  function showNotification(message, type = "success") {
+    if (notificationTimerRef.current) window.clearTimeout(notificationTimerRef.current);
+    setNotification({ message, type });
+    notificationTimerRef.current = window.setTimeout(() => {
+      setNotification(null);
+      notificationTimerRef.current = null;
+    }, type === "error" ? 7000 : 4500);
+  }
+
+  function dismissNotification() {
+    if (notificationTimerRef.current) window.clearTimeout(notificationTimerRef.current);
+    notificationTimerRef.current = null;
+    setNotification(null);
+  }
+
+  async function changePeriod(event) {
+    const nextPeriodDays = Number(event.currentTarget.value);
+    const requestId = ++periodRequestRef.current;
+    setPeriodDays(nextPeriodDays);
+    setPeriodLoading(true);
+    setPeriodError("");
+
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { data, error } = await supabase.rpc("admin_analytics", {
+        p_days: nextPeriodDays,
+      });
+
+      if (error) throw new Error(error.message);
+      if (!data) throw new Error("La base de données n’a renvoyé aucune statistique.");
+      if (requestId !== periodRequestRef.current) return;
+
+      setSummary(data);
+      setLoadedPeriodDays(nextPeriodDays);
+    } catch (error) {
+      if (requestId !== periodRequestRef.current) return;
+      setPeriodDays(loadedPeriodDays);
+      setPeriodError(
+        error instanceof Error ? error.message : "Impossible de charger cette période.",
+      );
+    } finally {
+      if (requestId === periodRequestRef.current) setPeriodLoading(false);
+    }
+  }
 
   function toggleTheme() {
     const nextTheme = theme === "dark" ? "light" : "dark";
@@ -125,26 +206,78 @@ export default function AdminDashboard({ summary }) {
     router.refresh();
   }
 
-  async function resetStatistics() {
+  function handleDeletePeriodSubmit(event) {
+    event.preventDefault();
+    setResetError("");
+    const dateRange = deletePeriod === "custom"
+      ? { startDate: customDeleteStart, endDate: customDeleteEnd }
+      : getPresetDeleteRange(deletePeriod);
+
+    if (!dateRange.startDate || !dateRange.endDate || dateRange.startDate > dateRange.endDate) {
+      setResetError("La date de début doit précéder ou être égale à la date de fin.");
+      return;
+    }
+    if (dateRange.endDate > new Date().toISOString().slice(0, 10)) {
+      setResetError("La date de fin ne peut pas être dans le futur (UTC).");
+      return;
+    }
+
+    setResetError("");
+    setPendingDeleteRange(dateRange);
+    setResetDialogOpen(true);
+  }
+
+  async function deleteAnalyticsPeriod() {
+    if (!pendingDeleteRange) {
+      setResetError("Choisissez une période avant de confirmer.");
+      return;
+    }
+
     setResetPending(true);
-    setResetMessage("");
     setResetError("");
 
     try {
-      const response = await fetch("/api/admin/reset-analytics", { method: "POST" });
+      const response = await fetch("/api/admin/reset-analytics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(pendingDeleteRange),
+      });
       const result = await response.json();
       if (!response.ok) {
-        setResetError(result.error || "Impossible de réinitialiser les statistiques.");
+        setResetError(result.error || "Impossible de supprimer les statistiques de cette période.");
         return;
       }
-      setResetMessage("Les statistiques ont été réinitialisées.");
+      const deletedCount = Number(result.deletedCount);
+      if (!Number.isSafeInteger(deletedCount) || deletedCount < 0) {
+        throw new Error("La réponse du serveur ne contient pas de nombre d’événements valide.");
+      }
+      let notificationMessage =
+        deletedCount === 0
+          ? "Aucun événement trouvé pour cette période."
+          : `${deletedCount.toLocaleString("fr")} événement(s) supprimé(s).`;
+      let notificationType = "success";
       setResetDialogOpen(false);
-      router.refresh();
+      setPendingDeleteRange(null);
+      try {
+        const supabase = createSupabaseBrowserClient();
+        const { data: updatedSummary, error: summaryError } = await supabase.rpc(
+          "admin_analytics",
+          { p_days: loadedPeriodDays },
+        );
+        if (summaryError) throw new Error(summaryError.message);
+        if (!updatedSummary) throw new Error("Aucune statistique n’a été renvoyée.");
+        setSummary(updatedSummary);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Erreur inconnue.";
+        notificationMessage = `Suppression effectuée, mais l’actualisation des statistiques a échoué : ${message}. Rechargez la page.`;
+        notificationType = "error";
+      }
+      showNotification(notificationMessage, notificationType);
     } catch (error) {
       setResetError(
         error instanceof Error
           ? `La requête a échoué : ${error.message}`
-          : "La requête de réinitialisation a échoué. Vérifiez votre connexion et réessayez.",
+          : "La suppression a échoué. Vérifiez votre connexion et réessayez.",
       );
     } finally {
       setResetPending(false);
@@ -199,6 +332,24 @@ export default function AdminDashboard({ summary }) {
 
   return (
     <main className="admin-shell">
+      {notification && (
+        <div
+          className={`admin-toast admin-toast-${notification.type}`}
+          role={notification.type === "error" ? "alert" : "status"}
+          aria-live={notification.type === "error" ? "assertive" : "polite"}
+          aria-atomic="true"
+        >
+          <span>{notification.message}</span>
+          <button
+            className="admin-toast-close"
+            type="button"
+            onClick={dismissNotification}
+            aria-label="Fermer la notification"
+          >
+            ×
+          </button>
+        </div>
+      )}
       <div className="admin-dashboard">
         <header className="admin-header">
           <div className="admin-heading">
@@ -234,23 +385,57 @@ export default function AdminDashboard({ summary }) {
         </header>
 
         <div className="admin-reset-row">
-          <div>
-            <h2>Réinitialiser les statistiques</h2>
-            <p>Efface toutes les visites et interactions enregistrées.</p>
+          <div className="admin-reset-copy">
+            <h2>Supprimer des statistiques</h2>
+            <p>Les journées sélectionnées sont comprises dans la période (UTC).</p>
           </div>
-          <button
-            className="admin-secondary admin-reset-button"
-            type="button"
-            onClick={() => {
-              setResetError("");
-              setResetDialogOpen(true);
-            }}
-            disabled={resetPending}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-.9 14H5.9L5 6m4 4v6m6-6v6" /></svg>
-            Tout effacer
-          </button>
-          {resetMessage && <p className="admin-reset-message" role="status">{resetMessage}</p>}
+          <form className="admin-delete-form" onSubmit={handleDeletePeriodSubmit}>
+            <label className="admin-delete-field">
+              Période
+              <select
+                value={deletePeriod}
+                onChange={(event) => setDeletePeriod(event.currentTarget.value)}
+                disabled={resetPending}
+              >
+                <option value="today">Aujourd’hui</option>
+                <option value="7days">7 derniers jours</option>
+                <option value="30days">30 derniers jours</option>
+                <option value="custom">Dates personnalisées</option>
+              </select>
+            </label>
+            {deletePeriod === "custom" && (
+              <div className="admin-delete-dates">
+                <label className="admin-delete-field">
+                  Du
+                  <input
+                    type="date"
+                    required
+                    value={customDeleteStart}
+                    onChange={(event) => setCustomDeleteStart(event.currentTarget.value)}
+                    disabled={resetPending}
+                  />
+                </label>
+                <label className="admin-delete-field">
+                  Au
+                  <input
+                    type="date"
+                    required
+                    value={customDeleteEnd}
+                    onChange={(event) => setCustomDeleteEnd(event.currentTarget.value)}
+                    disabled={resetPending}
+                  />
+                </label>
+              </div>
+            )}
+            <button
+              className="admin-secondary admin-reset-button admin-delete-button"
+              type="submit"
+              disabled={resetPending}
+            >
+              {resetPending ? "Suppression…" : "Effacer la période"}
+            </button>
+          </form>
+          {resetError && !resetDialogOpen && <p className="admin-reset-error" role="alert">{resetError}</p>}
         </div>
 
         <dialog
@@ -269,9 +454,11 @@ export default function AdminDashboard({ summary }) {
           <div className="admin-reset-dialog-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M12 9v4m0 4h.01M10.3 3.9 1.9 18.4A1.8 1.8 0 0 0 3.5 21h17a1.8 1.8 0 0 0 1.6-2.6L13.7 3.9a2 2 0 0 0-3.4 0Z" /></svg>
           </div>
-          <h2 id="admin-reset-title">Réinitialiser les statistiques ?</h2>
+          <h2 id="admin-reset-title">Supprimer ces statistiques ?</h2>
           <p id="admin-reset-description">
-            Cette action supprimera définitivement toutes les visites et interactions enregistrées. Elle est irréversible.
+            {pendingDeleteRange
+              ? `Cette action supprimera définitivement les événements du ${formatDate(pendingDeleteRange.startDate)} au ${formatDate(pendingDeleteRange.endDate)} inclus (dates UTC). Elle est irréversible.`
+              : "Cette action est irréversible."}
           </p>
           {resetError && <p className="admin-reset-dialog-error" role="alert">{resetError}</p>}
           <div className="admin-reset-dialog-actions">
@@ -287,20 +474,41 @@ export default function AdminDashboard({ summary }) {
             <button
               className="admin-secondary admin-reset-confirm"
               type="button"
-              onClick={resetStatistics}
+              onClick={deleteAnalyticsPeriod}
               disabled={resetPending}
             >
-              {resetPending ? "Suppression…" : "Oui, tout effacer"}
+              {resetPending ? "Suppression…" : "Oui, supprimer cette période"}
             </button>
           </div>
         </dialog>
 
         <section className="admin-section" aria-labelledby="admin-overview-title">
           <div className="admin-section-heading">
-            <h2 id="admin-overview-title">Vue d’ensemble</h2>
-            <p>Les chiffres clés de votre site</p>
+            <div>
+              <h2 id="admin-overview-title">Vue d’ensemble</h2>
+              <p aria-live="polite">
+                {periodLoading
+                  ? `Chargement : ${getPeriodLabel(periodDays)}…`
+                  : `Période : ${getPeriodLabel(loadedPeriodDays)}`}
+              </p>
+            </div>
+            <label className="admin-period-control">
+              Période
+              <select
+                value={periodDays}
+                onChange={changePeriod}
+                disabled={periodLoading || resetPending}
+                aria-label="Période des statistiques"
+              >
+                <option value={1}>Aujourd’hui</option>
+                <option value={7}>7 derniers jours</option>
+                <option value={30}>30 derniers jours</option>
+                <option value={0}>Depuis le début</option>
+              </select>
+            </label>
           </div>
-          <div className="admin-stats" aria-label="Statistiques du jour et du mois">
+          {periodError && <p className="admin-period-error" role="alert">{periodError}</p>}
+          <div className="admin-stats" aria-label="Statistiques pour la période choisie">
             {metrics.map((metric) => (
               <article className={`admin-card admin-card-${metric.color}`} key={metric.label}>
                 <div className="admin-card-top">
@@ -314,25 +522,12 @@ export default function AdminDashboard({ summary }) {
           </div>
         </section>
 
-        <section className="admin-interactions" aria-label="Interactions avec les simulations">
-          <span className="admin-interactions-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M7 17 17 7M8 7h9v9" />
-            </svg>
-          </span>
-          <div>
-            <h2>Interactions avec les simulations</h2>
-            <p>Sur les 30 derniers jours</p>
-          </div>
-          <strong>{(summary.interactions ?? 0).toLocaleString("fr")}</strong>
-        </section>
-
         <section className="admin-panels">
           <article className="admin-panel">
             <div className="admin-panel-heading">
               <div>
                 <h2>Pages les plus consultées</h2>
-                <p>Contenus les plus visités sur 30 jours</p>
+                <p>Période : {getPeriodLabel(loadedPeriodDays)}</p>
               </div>
             </div>
             {summary.pages.length ? (
@@ -354,7 +549,7 @@ export default function AdminDashboard({ summary }) {
                 <p>
                   {days.length
                     ? `Du ${formatDate(days[0].date)} au ${formatDate(days[days.length - 1].date)}`
-                    : "Évolution sur les 30 derniers jours"}
+                    : "Aucune donnée disponible pour cette période"}
                 </p>
               </div>
             </div>
@@ -366,7 +561,7 @@ export default function AdminDashboard({ summary }) {
                     height={chartHeight}
                     viewBox={`0 0 ${chartWidth} ${chartHeight}`}
                     role="img"
-                    aria-label={`Visites quotidiennes sur les 30 derniers jours. Maximum : ${chartMaxVisits} visites par jour.`}
+                    aria-label={`Visites quotidiennes ${getPeriodLabel(loadedPeriodDays)}. Maximum : ${chartMaxVisits} visites par jour.`}
                   >
                     {days.map((day, index) => {
                       const x = chartLeft + chartStep * (index + 0.5);
@@ -416,4 +611,10 @@ export default function AdminDashboard({ summary }) {
       </div>
     </main>
   );
+}
+
+function getPeriodLabel(days) {
+  if (days === 0) return "depuis le début";
+  if (days === 1) return "aujourd’hui";
+  return `les ${days} derniers jours`;
 }

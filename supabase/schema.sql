@@ -62,10 +62,15 @@ set search_path = public
 as $$
   with settings as (
     select
-      greatest(1, least(coalesce(p_days, 30), 90)) as days,
       (now() at time zone 'UTC')::date as utc_today,
-      (now() at time zone 'UTC')::date
-        - (greatest(1, least(coalesce(p_days, 30), 90)) - 1) as start_day
+      case
+        when coalesce(p_days, 30) = 0 then coalesce(
+          (select min((e.created_at at time zone 'UTC')::date) from public.analytics_events e),
+          (now() at time zone 'UTC')::date
+        )
+        else (now() at time zone 'UTC')::date
+          - (greatest(1, least(coalesce(p_days, 30), 90)) - 1)
+      end as start_day
   )
   select jsonb_build_object(
     'visits',
@@ -130,7 +135,12 @@ $$;
 revoke all on function public.admin_analytics(integer) from public, anon;
 grant execute on function public.admin_analytics(integer) to authenticated;
 
-create or replace function public.admin_reset_analytics()
+drop function if exists public.admin_reset_analytics();
+
+create or replace function public.admin_delete_analytics_period(
+  p_start_date date,
+  p_end_date date
+)
 returns bigint
 language plpgsql
 security definer
@@ -147,12 +157,23 @@ begin
     raise exception 'Administrator access required.';
   end if;
 
+  if p_start_date is null
+    or p_end_date is null
+    or p_start_date > p_end_date
+    or p_end_date > (now() at time zone 'UTC')::date
+  then
+    raise exception using
+      errcode = '22023',
+      message = 'Invalid analytics deletion period.';
+  end if;
+
   delete from public.analytics_events
-  where true;
+  where created_at >= (p_start_date::timestamp at time zone 'UTC')
+    and created_at < ((p_end_date + 1)::timestamp at time zone 'UTC');
   get diagnostics deleted_count = row_count;
   return deleted_count;
 end;
 $$;
 
-revoke all on function public.admin_reset_analytics() from public, anon;
-grant execute on function public.admin_reset_analytics() to authenticated;
+revoke all on function public.admin_delete_analytics_period(date, date) from public, anon;
+grant execute on function public.admin_delete_analytics_period(date, date) to authenticated;

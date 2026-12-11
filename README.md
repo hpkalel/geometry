@@ -1,6 +1,6 @@
 # Geometry
 
-Site pédagogique interactif réalisé avec Next.js. L’espace `/admin` présente les visiteurs et pages vues aujourd’hui, les pages vues du mois, les sessions actives dans les cinq dernières minutes, ainsi que les pages consultées et les interactions avec les simulations sur les 30 derniers jours.
+Site pédagogique interactif réalisé avec Next.js. L’espace `/admin` présente les visiteurs uniques, les pages vues et les interactions sur la période choisie (aujourd’hui, 7 jours, 30 jours ou depuis le début), les sessions actives dans les cinq dernières minutes et les pages les plus consultées sur cette période.
 
 ## Démarrage local
 
@@ -23,7 +23,7 @@ Site pédagogique interactif réalisé avec Next.js. L’espace `/admin` présen
    npm run dev
    ```
 
-Le site est accessible à `http://localhost:3000` et l’administration à `/admin`. Il n’y a pas de formulaire d’inscription public ; seuls les comptes ajoutés à `admin_users` peuvent consulter les données et réinitialiser les statistiques.
+Le site est accessible à `http://localhost:3000` et l’administration à `/admin`. Il n’y a pas de formulaire d’inscription public ; seuls les comptes ajoutés à `admin_users` peuvent consulter les données et supprimer des statistiques sur une période choisie.
 
 ## Déploiement sur Vercel
 
@@ -35,4 +35,4 @@ Le navigateur envoie les pages consultées et les interactions avec les contrôl
 
 Les événements sont soumis à la validation de l’API et aux politiques RLS de Supabase. L’accès au tableau de bord est contrôlé côté serveur et par la table `admin_users`.
 
-Le bouton « Tout effacer » de l’administration supprime définitivement tous les événements de visites et d’interactions après confirmation. Si le schéma avait déjà été installé, réexécutez [`supabase/schema.sql`](./supabase/schema.sql) pour ajouter la fonction sécurisée nécessaire à cette action.
+L’administration permet de supprimer définitivement les visites et interactions d’aujourd’hui, des 7 ou 30 derniers jours, ou d’une période personnalisée, après confirmation. Les dates personnalisées sont interprétées en UTC et les dates de début et de fin sont incluses. Si le schéma était déjà installé dans Supabase, réexécutez [`supabase/schema.sql`](./supabase/schema.sql) dans le SQL Editor après sa mise à jour afin d’actualiser les fonctions du tableau de bord.
